@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Битва со Спэмтоном Нео</title>
+<style>
+ * {
+ box-sizing: border-box;
+ -webkit-tap-highlight-color: transparent;
+ }
+ html, body {
+ height: 100%;
+ }
+ body {
+ background-color: #000;
+ color: #fff;
+ font-family: 'Courier New', Courier, monospace;
+ margin: 0;
+ overflow: hidden;
+ user-select: none;
+ touch-action: none;
+ }
+ #menu, #game {
+ position: absolute;
+ top: 0;
+ left: 0;
+ width: 100vw;
+ height: 100vh;
+ display: flex;
+ justify-content: center;
+ align-items: center;
+ flex-direction: column;
+ }
+ #menu {
+ z-index: 10;
+ background-color: #000;
+ }
+ .menu-container {
+ border: 4px solid #ff00ff;
+ padding: 20px;
+ width: 90%;
+ max-width: 400px;
+ text-align: center;
+ color: #ffff00;
+ }
+ .menu-item {
+ margin: 15px 0;
+ cursor: pointer;
+ color: #00ffff;
+ padding: 6px;
+ }
+ .menu-item:active {
+ color: #fff;
+ }
+ #game {
+ z-index: 1;
+ display: none;
+ flex-direction: column;
+ justify-content: space-between;
+ padding: 10px 0;
+ }
+
+ #boss-hp-container {
+ width: 300px;
+ text-align: center;
+ margin-bottom: 5px;
+ }
+ #boss-name {
+ color: #ff0000;
+ font-weight: bold;
+ font-size: 14px;
+ margin-bottom: 3px;
+ }
+ #boss-hp-bar {
+ width: 100%;
+ height: 16px;
+ background-color: #555;
+ border: 2px solid #fff;
+ position: relative;
+ }
+ #boss-hp-fill {
+ width: 100%;
+ height: 100%;
+ background-color: #00ff00;
+ transition: width 0.15s linear;
+ }
+
+ #battlefield {
+ height: 55vh;
+ width: 100%;
+ display: flex;
+ justify-content: center;
+ align-items: center;
+ position: relative;
+ background-color: #111;
+ background-image: linear-gradient(#220022 1px, transparent 1px), linear-gradient(90deg, #220022 1px, transparent 1px);
+ background-size: 20px 20px;
+ }
+
+ #arena {
+ width: 300px;
+ height: 220px;
+ border: 4px solid #fff;
+ position: relative;
+ background-color: #000;
+ overflow: hidden;
+ }
+
+ #soul {
+ width: 16px;
+ height: 16px;
+ background-color: #ffff00;
+ position: absolute;
+ top: 102px;
+ left: 142px;
+ clip-path: polygon(50% 0%, 100% 35%, 80% 100%, 50% 80%, 20% 100%, 0% 35%);
+ }
+ #soul.hit {
+ background-color: #ff0000;
+ }
+ #soul.invuln {
+ opacity: 0.4;
+ }
+
+ .player-bullet {
+ width: 6px;
+ height: 12px;
+ background-color: #ffff00;
+ position: absolute;
+ border-radius: 2px;
+ }
+
+ .enemy-bullet {
+ width: 12px;
+ height: 12px;
+ background-color: #ff0000;
+ border-radius: 50%;
+ position: absolute;
+ }
+
+ #overlay {
+ position: absolute;
+ top: 0; left: 0; width: 100%; height: 100%;
+ background: rgba(0,0,0,0.85);
+ display: none;
+ flex-direction: column;
+ justify-content: center;
+ align-items: center;
+ z-index: 5;
+ text-align: center;
+ }
+ #overlay h2 {
+ font-size: 28px;
+ margin-bottom: 20px;
+ }
+ #overlay.win h2 { color: #00ff00; }
+ #overlay.lose h2 { color: #ff0000; }
+
+ #ui {
+ height: 35vh;
+ width: 100%;
+ border-top: 4px solid #fff;
+ display: flex;
+ flex-direction: column;
+ justify-content: space-around;
+ padding: 5px;
+ }
+ .ui-row {
+ display: flex;
+ justify-content: space-around;
+ align-items: center;
+ }
+ .hero-hp {
+ font-size: 12px;
+ color: #fff;
+ }
+ .hero-hp.dead {
+ color: #666;
+ text-decoration: line-through;
+ }
+ .btn {
+ background: transparent;
+ border: 2px solid #ff00ff;
+ color: #ff00ff;
+ padding: 10px 15px;
+ font-family: inherit;
+ font-weight: bold;
+ cursor: pointer;
+ }
+ .btn:active {
+ background-color: #ff00ff;
+ color: #000;
+ }
+
+ #virtual-stick {
+ width: 90px;
+ height: 90px;
+ border-radius: 50%;
+ border: 2px solid #666;
+ background-color: rgba(255, 255, 255, 0.1);
+ position: absolute;
+ bottom: 10px;
+ left: 15px;
+ display: flex;
+ justify-content: center;
+ align-items: center;
+ touch-action: none;
+ }
+ #stick-knob {
+ width: 40px;
+ height: 40px;
+ border-radius: 50%;
+ background-color: #ff00ff;
+ position: absolute;
+ pointer-events: none;
+ }
+ #shoot-btn {
+ width: 60px;
+ height: 60px;
+ border-radius: 50%;
+ border: 2px solid #ffff00;
+ background-color: rgba(255, 255, 0, 0.2);
+ color: #ffff00;
+ font-weight: bold;
+ position: absolute;
+ bottom: 25px;
+ right: 20px;
+ display: flex;
+ justify-content: center;
+ align-items: center;
+ user-select: none;
+ touch-action: none;
+ }
+ #shoot-btn:active {
+ background-color: rgba(255, 255, 0, 0.5);
+ }
+</style>
+</head>
+<body>
+
+<div id="menu">
+ <div class="menu-container">
+ <h1>ГЛАВНОЕ МЕНЮ</h1>
+ <div class="menu-item" onclick="startGame()">[НОВАЯ ИГРА]</div>
+ <div class="menu-item">[ЗАГРУЗИТЬ ИГРУ]</div>
+ <div class="menu-item">[НАСТРОЙКИ]</div>
+ <div class="menu-item">[РУССКИЙ]</div>
+ <div class="menu-item">[СЛОЖНОСТЬ: НОРМАЛЬНАЯ]</div>
+ </div>
+</div>
+
+<div id="game">
+ <div id="boss-hp-container">
+ <div id="boss-name">СПЭМТОН НЕО (HP: <span id="boss-hp-text">4809</span> / 4809)</div>
+ <div id="boss-hp-bar">
+ <div id="boss-hp-fill"></div>
+ </div>
+ </div>
+
+ <div id="battlefield">
+ <div id="arena">
+ <div id="soul"></div>
+ </div>
+
+ <div id="overlay">
+ <h2 id="overlay-text"></h2>
+ <button class="btn" onclick="resetGame()">[ЗАНОВО]</button>
+ </div>
+
+ <div id="virtual-stick">
+ <div id="stick-knob"></div>
+ </div>
+
+ <div id="shoot-btn">Z</div>
+ </div>
+
+ <div id="ui">
+ <div class="ui-row">
+ <span class="hero-hp" id="hp-kris">КРИС: 140/140</span>
+ <span class="hero-hp" id="hp-ralsei">РАЛЗЕЙ: 70/70</span>
+ <span class="hero-hp" id="hp-susie">СЮЗИ: 150/150</span>
+ </div>
+ <div class="ui-row">
+ <button class="btn" id="attack-btn">АТАКА [Z]</button>
+ <button class="btn">ДЕЙСТВИЕ [C]</button>
+ <button class="btn">ХИЛКА</button>
+ <button class="btn">ПОЩАДА</button>
+ </div>
+ </div>
+</div>
+
+<script>
+ const maxBossHp = 4809;
+ let bossHp = maxBossHp;
+
+ const arenaWidth = 300;
+ const arenaHeight = 220;
+ const soulSize = 16;
+
+ let soulX = 142;
+ let soulY = 102;
+
+ let playerBullets = [];
+ let enemyBullets = [];
+
+ let moveVector = { x: 0, y: 0 };
+ let stickTouchId = null;
+
+ let partyHp = 140; // общее HP команды, представлено Крисом
+ const maxPartyHp = 140;
+ let invulnFrames = 0;
+
+ let running = false;
+ let spawnTimer = null;
+ let rafId = null;
+
+ const soulElem = document.getElementById('soul');
+ const arena = document.getElementById('arena');
+ const overlay = document.getElementById('overlay');
+ const overlayText = document.getElementById('overlay-text');
+
+ function startGame() {
+ document.getElementById('menu').style.display = 'none';
+ document.getElementById('game').style.display = 'flex';
+ running = true;
+ gameLoop();
+ spawnTimer = setInterval(spawnEnemyBullet, 700);
+ }
+
+ function resetGame() {
+ // очистить пули
+ playerBullets.forEach(b => b.element.remove());
+ enemyBullets.forEach(b => b.element.remove());
+ playerBullets = [];
+ enemyBullets = [];
+
+ bossHp = maxBossHp;
+ partyHp = maxPartyHp;
+ invulnFrames = 0;
+ soulX = 142;
+ soulY = 102;
+ moveVector = { x: 0, y: 0 };
+
+ updateBossHp(0);
+ updatePartyHp(0);
+
+ overlay.style.display = 'none';
+ overlay.classList.remove('win', 'lose');
+
+ if (!running) {
+ running = true;
+ gameLoop();
+ }
+ if (spawnTimer) clearInterval(spawnTimer);
+ spawnTimer = setInterval(spawnEnemyBullet, 700);
+ }
+
+ function updateBossHp(damage) {
+ bossHp = Math.max(0, bossHp - damage);
+ document.getElementById('boss-hp-text').innerText = bossHp;
+ const percentage = (bossHp / maxBossHp) * 100;
+ document.getElementById('boss-hp-fill').style.width = percentage + '%';
+
+ if (bossHp <= 0 && running) {
+ endGame(true);
+ }
+ }
+
+ function updatePartyHp(damage) {
+ partyHp = Math.max(0, partyHp - damage);
+ document.getElementById('hp-kris').innerText = 'КРИС: ' + partyHp + '/' + maxPartyHp;
+ if (partyHp <= 0) {
+ document.getElementById('hp-kris').classList.add('dead');
+ if (running) endGame(false);
+ }
+ }
+
+ function endGame(won) {
+ running = false;
+ if (spawnTimer) clearInterval(spawnTimer);
+ if (rafId) cancelAnimationFrame(rafId);
+
+ overlay.style.display = 'flex';
+ if (won) {
+ overlay.classList.add('win');
+ overlayText.innerText = 'ПОБЕДА!';
+ } else {
+ overlay.classList.add('lose');
+ overlayText.innerText = 'ВЫ ПОГИБЛИ...';
+ }
+ }
+
+ window.addEventListener('keydown', (e) => {
+ const k = e.key.toLowerCase();
+ if (k === 'z' || k === 'я') {
+ shoot();
+ }
+ });
+
+ function shoot() {
+ if (!running) return;
+ const bullet = document.createElement('div');
+ bullet.className = 'player-bullet';
+
+ const bx = soulX + soulSize / 2 - 3;
+ const by = soulY;
+
+ bullet.style.left = bx + 'px';
+ bullet.style.top = by + 'px';
+ arena.appendChild(bullet);
+
+ playerBullets.push({
+ element: bullet,
+ x: bx,
+ y: by
+ });
+ }
+
+ // кнопка выстрела и атака внизу — единая обработка тапа/клика без дублей
+ function bindTap(el, handler) {
+ let touched = false;
+ el.addEventListener('touchstart', (e) => {
+ e.preventDefault();
+ touched = true;
+ handler();
+ }, { passive: false });
+ el.addEventListener('click', () => {
+ if (touched) { touched = false; return; }
+ handler();
+ });
+ }
+ bindTap(document.getElementById('shoot-btn'), shoot);
+ bindTap(document.getElementById('attack-btn'), shoot);
+
+ function spawnEnemyBullet() {
+ if (!running) return;
+ const bullet = document.createElement('div');
+ bullet.className = 'enemy-bullet';
+
+ const bx = Math.random() * (arenaWidth - 12);
+ const by = -12;
+
+ bullet.style.left = bx + 'px';
+ bullet.style.top = by + 'px';
+ arena.appendChild(bullet);
+
+ enemyBullets.push({
+ element: bullet,
+ x: bx,
+ y: by,
+ speed: 1.5 + Math.random() * 2.5
+ });
+ }
+
+ // --- виртуальный джойстик (поддержка мультитач вместе с кнопкой выстрела) ---
+ const stick = document.getElementById('virtual-stick');
+ const knob = document.getElementById('stick-knob');
+
+ function stickMove(clientX, clientY) {
+ const rect = stick.getBoundingClientRect();
+ let x = clientX - rect.left - rect.width / 2;
+ let y = clientY - rect.top - rect.height / 2;
+
+ const distance = Math.sqrt(x * x + y * y);
+ const maxDistance = 25;
+
+ if (distance > maxDistance) {
+ x = (x / distance) * maxDistance;
+ y = (y / distance) * maxDistance;
+ }
+
+ knob.style.left = x + 'px';
+ knob.style.top = y + 'px';
+
+ moveVector = { x: x / maxDistance, y: y / maxDistance };
+ }
+
+ function stickReset() {
+ stickTouchId = null;
+ moveVector = { x: 0, y: 0 };
+ knob.style.left = '0px';
+ knob.style.top = '0px';
+ }
+
+ stick.addEventListener('touchstart', (e) => {
+ e.preventDefault();
+ const t = e.changedTouches[0];
+ stickTouchId = t.identifier;
+ stickMove(t.clientX, t.clientY);
+ }, { passive: false });
+
+ window.addEventListener('touchmove', (e) => {
+ for (const t of e.changedTouches) {
+ if (t.identifier === stickTouchId) {
+ stickMove(t.clientX, t.clientY);
+ }
+ }
+ }, { passive: false });
+
+ window.addEventListener('touchend', (e) => {
+ for (const t of e.changedTouches) {
+ if (t.identifier === stickTouchId) {
+ stickReset();
+ }
+ }
+ });
+
+ // мышь — для теста на компьютере
+ let mouseDragging = false;
+ stick.addEventListener('mousedown', (e) => {
+ mouseDragging = true;
+ stickMove(e.clientX, e.clientY);
+ });
+ window.addEventListener('mousemove', (e) => {
+ if (mouseDragging) stickMove(e.clientX, e.clientY);
+ });
+ window.addEventListener('mouseup', () => {
+ if (mouseDragging) { mouseDragging = false; stickReset(); }
+ });
+
+ function gameLoop() {
+ if (!running) return;
+
+ const speed = 3;
+ soulX += moveVector.x * speed;
+ soulY += moveVector.y * speed;
+
+ soulX = Math.max(0, Math.min(arenaWidth - soulSize, soulX));
+ soulY = Math.max(0, Math.min(arenaHeight - soulSize, soulY));
+
+ soulElem.style.left = soulX + 'px';
+ soulElem.style.top = soulY + 'px';
+
+ if (invulnFrames > 0) {
+ invulnFrames--;
+ soulElem.classList.add('invuln');
+ } else {
+ soulElem.classList.remove('invuln');
+ }
+
+ // пули игрока
+ for (let i = playerBullets.length - 1; i >= 0; i--) {
+ let pb = playerBullets[i];
+ pb.y -= 6;
+ pb.element.style.top = pb.y + 'px';
+
+ if (pb.y < -15) {
+ pb.element.remove();
+ playerBullets.splice(i, 1);
+ }
+ }
+
+ // пули врага
+ for (let j = enemyBullets.length - 1; j >= 0; j--) {
+ let eb = enemyBullets[j];
+ eb.y += eb.speed;
+ eb.element.style.top = eb.y + 'px';
+
+ if (eb.y > arenaHeight) {
+ eb.element.remove();
+ enemyBullets.splice(j, 1);
+ continue;
+ }
+
+ // столкновение с душой игрока
+ if (invulnFrames <= 0 &&
+ soulX < eb.x + 12 &&
+ soulX + soulSize > eb.x &&
+ soulY < eb.y + 12 &&
+ soulY + soulSize > eb.y
+ ) {
+ eb.element.remove();
+ enemyBullets.splice(j, 1);
+ updatePartyHp(10);
+ invulnFrames = 60; // ~1 секунда неуязвимости
+ continue;
+ }
+
+ // столкновение с пулями игрока
+ for (let i = playerBullets.length - 1; i >= 0; i--) {
+ let pb = playerBullets[i];
+
+ if (
+ pb.x < eb.x + 12 &&
+ pb.x + 6 > eb.x &&
+ pb.y < eb.y + 12 &&
+ pb.y + 12 > eb.y
+ ) {
+ pb.element.remove();
+ eb.element.remove();
+ playerBullets.splice(i, 1);
+ enemyBullets.splice(j, 1);
+
+ updateBossHp(25);
+ break;
+ }
+ }
+ }
+
+ rafId = requestAnimationFrame(gameLoop);
+ }
+</script>
+
+</body>
+</html>
